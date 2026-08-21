@@ -1,0 +1,293 @@
+openapi: 3.1.0
+info:
+  title: HydraWatch AI Water Body Monitoring System API
+  description: Authoritative Public REST API for telemetry ingestion, device registration, authentication, AI anomaly detection, and web dashboard data.
+  version: 1.0.0
+  contact:
+    name: Messier31 Technologies Engineering
+    email: engineering@messier31.tech
+
+servers:
+  - url: http://localhost:8000/api/v1
+    description: Local Development Server
+  - url: https://api.hydrawatch.org/api/v1
+    description: Production Cloud Server
+
+paths:
+  /healthz:
+    get:
+      summary: Liveness and Readiness Probes
+      description: Returns health status of the API service and database connectivity.
+      responses:
+        '200':
+          description: Service is healthy.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+
+  /auth/login:
+    post:
+      summary: User Login (OAuth2 Password Flow)
+      description: Authenticates user credentials and returns JWT access and refresh tokens.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Body_login'
+      responses:
+        '200':
+          description: Successful authentication.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '401':
+          description: Invalid username or password.
+
+  /devices/register:
+    post:
+      summary: Register New Monitoring Device
+      description: Registers an ASV or buoy device and provisions an API Key for edge authentication.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceRegisterRequest'
+      responses:
+        '201':
+          description: Device successfully registered.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceRegisterResponse'
+        '400':
+          description: Device serial number already exists.
+
+  /telemetry:
+    post:
+      summary: Ingest Telemetry Payload
+      description: High-throughput ingestion endpoint for sensor readings from edge gateways.
+      security:
+        - DeviceApiKeyHeader: []
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TelemetryIngestRequest'
+      responses:
+        '201':
+          description: Telemetry reading ingested and queued for AI analysis.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelemetryIngestResponse'
+        '422':
+          description: Validation error in telemetry payload metrics.
+    get:
+      summary: Query Historical Telemetry
+      description: Retrieves paginated telemetry readings for a specific device or water body.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: device_id
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+            maximum: 500
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        '200':
+          description: List of telemetry readings.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TelemetryReading'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    DeviceApiKeyHeader:
+      type: apiKey
+      in: header
+      name: X-Device-API-Key
+
+  schemas:
+    HealthStatus:
+      type: object
+      required: [status, database, version, timestamp]
+      properties:
+        status:
+          type: string
+          example: healthy
+        database:
+          type: string
+          example: connected
+        version:
+          type: string
+          example: 1.0.0
+        timestamp:
+          type: string
+          format: date-time
+
+    Body_login:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+
+    TokenResponse:
+      type: object
+      required: [access_token, token_type, expires_in]
+      properties:
+        access_token:
+          type: string
+        token_type:
+          type: string
+          example: bearer
+        expires_in:
+          type: integer
+          example: 86400
+
+    DeviceRegisterRequest:
+      type: object
+      required: [serial_number, device_type, water_body_name]
+      properties:
+        serial_number:
+          type: string
+          example: HW-ASV-001
+        device_type:
+          type: string
+          enum: [asv_vessel, stationary_buoy, handheld_probe]
+        water_body_name:
+          type: string
+          example: Lake Kariba Sector 4
+
+    DeviceRegisterResponse:
+      type: object
+      required: [device_id, serial_number, api_key, created_at]
+      properties:
+        device_id:
+          type: string
+        serial_number:
+          type: string
+        api_key:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+
+    TelemetryMetrics:
+      type: object
+      required: [temperature_c, ph, turbidity_ntu, dissolved_oxygen_mg_l, tds_ppm]
+      properties:
+        temperature_c:
+          type: number
+          example: 24.5
+        ph:
+          type: number
+          example: 7.2
+        turbidity_ntu:
+          type: number
+          example: 12.4
+        dissolved_oxygen_mg_l:
+          type: number
+          example: 6.8
+        tds_ppm:
+          type: number
+          example: 215.0
+        battery_level_pct:
+          type: integer
+          example: 92
+
+    LocationCoordinates:
+      type: object
+      required: [latitude, longitude]
+      properties:
+        latitude:
+          type: number
+          example: -16.5234
+        longitude:
+          type: number
+          example: 28.8123
+        altitude_m:
+          type: number
+          example: 485.0
+
+    TelemetryIngestRequest:
+      type: object
+      required: [device_id, timestamp, protocol_version, location, metrics]
+      properties:
+        device_id:
+          type: string
+          example: HW-ASV-001
+        timestamp:
+          type: string
+          format: date-time
+        protocol_version:
+          type: string
+          example: v1.0
+        location:
+          $ref: '#/components/schemas/LocationCoordinates'
+        metrics:
+          $ref: '#/components/schemas/TelemetryMetrics'
+
+    TelemetryIngestResponse:
+      type: object
+      required: [status, reading_id, wqi_score, is_anomaly]
+      properties:
+        status:
+          type: string
+          example: ingested
+        reading_id:
+          type: string
+        wqi_score:
+          type: number
+          example: 84.5
+        is_anomaly:
+          type: boolean
+          example: false
+
+    TelemetryReading:
+      type: object
+      required: [id, device_id, timestamp, location, metrics, wqi_score, is_anomaly]
+      properties:
+        id:
+          type: string
+        device_id:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        location:
+          $ref: '#/components/schemas/LocationCoordinates'
+        metrics:
+          $ref: '#/components/schemas/TelemetryMetrics'
+        wqi_score:
+          type: number
+        is_anomaly:
+          type: boolean

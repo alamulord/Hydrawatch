@@ -1,0 +1,71 @@
+# =============================================================================
+# HydraWatch Root .gitignore
+# =============================================================================
+
+# ─── Environment Variables & Sensitive Credentials ────────────────────────────
+# Explicitly ignoring .env and other environment files
+.env
+.env.local
+.env.*.local
+!.env.example
+*.pem
+*.key
+*.cert
+*.crt
+*.p12
+
+# ─── SQLite Databases & Cache Databases ───────────────────────────────────────
+*.db
+*.sqlite
+*.sqlite3
+hydrawatch.db
+offline_cache.db
+backend/*.db
+backend/*.sqlite
+backend/*.sqlite3
+
+# ─── Node / Frontend Dependencies & Builds ────────────────────────────────────
+node_modules/
+frontend/node_modules/
+.next/
+frontend/.next/
+out/
+frontend/out/
+build/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+
+# ─── Python Bytecode & Cache & Environments ───────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.venv/
+venv/
+env/
+ENV/
+
+# ─── Generated Storage & Reports ──────────────────────────────────────────────
+reports/
+reports_storage/
+backend/reports_storage/*
+!backend/reports_storage/.gitkeep
+
+# ─── Logs & Debug ─────────────────────────────────────────────────────────────
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ─── Operating System & Editor Files ──────────────────────────────────────────
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
